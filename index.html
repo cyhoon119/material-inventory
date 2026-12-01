@@ -127,6 +127,40 @@ summary { cursor: pointer; font-weight: 700; }
   header::before { opacity: .18; }
   nav button { flex: 1; white-space: nowrap; font-size: .825rem; }
 }
+@media (max-width: 640px) {
+  header { padding-block: 2rem; }
+  #search { max-width: none; }
+  #stock .scroll { border: 0; overflow: visible; }
+  #stock table { display: block; min-width: 0; }
+  #stock thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  #stock tbody { display: grid; gap: .65rem; }
+  #stock tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .25rem .75rem;
+    padding: .75rem;
+    border: 1px solid var(--line);
+    background: #16191e;
+  }
+  #stock tbody td { padding: 0; border: 0; }
+  #stock tbody td:empty { display: none; }
+  #stock tbody td:first-child { grid-area: 1 / 1; }
+  #stock tbody td:nth-child(2) { grid-area: 2 / 1; width: auto; }
+  #stock tbody td:nth-child(3) { grid-area: 3 / 1; color: var(--muted); }
+  #stock tbody td:nth-child(4) { grid-area: 3 / 2; text-align: right; color: var(--muted); }
+  #stock tbody td:nth-child(5) { grid-area: 2 / 2; text-align: right; color: var(--muted); }
+  #stock tbody td.number { grid-area: 1 / 2; font-size: 1rem; }
+  #stock tbody td[colspan] { grid-column: 1 / -1; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  input, select { min-height: 44px; font-size: 1rem; }
+  button.primary { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -142,7 +176,7 @@ summary { cursor: pointer; font-weight: 700; }
 <section id="stock"><h2>현재고</h2>
 <p id="stockSource" class="muted" hidden>MCR 기초재고 기준일 2026년 11월 30일</p>
 <label>품목 검색<input id="search" type="search" placeholder="품목 코드 또는 자재명"></label>
-<div class="scroll" tabindex="0" role="region" aria-label="현재고 표"><table>
+<div class="scroll" tabindex="0" role="region" aria-label="현재고 표"><table role="table" aria-label="현재고">
 <thead><tr><th>품목 코드</th><th>자재명</th><th>규격</th><th>단위</th><th>보관 위치</th><th>현재고</th></tr></thead>
 <tbody id="stockRows"></tbody></table></div></section>
 <section id="movement" hidden><h2>입출고 등록</h2>
