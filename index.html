@@ -111,7 +111,31 @@ input, select {
   color: inherit;
 }
 input::placeholder { color: #929baa; }
-#stock > label { margin-top: 1.25rem; }
+.stock-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin: 1.25rem 0;
+}
+.stock-filters button {
+  min-width: 0;
+  padding: .65rem clamp(.45rem, 2vw, 1rem);
+  text-align: left;
+  font-size: .825rem;
+  color: var(--muted);
+}
+.stock-filters button[aria-pressed="true"] {
+  border-color: var(--focus);
+  background: #1c2a3a;
+  color: #fff;
+}
+.stock-filters strong {
+  display: block;
+  color: #fff;
+  font-size: clamp(1.25rem, 3vw, 1.85rem);
+  font-variant-numeric: tabular-nums;
+}
+#stockResults { margin: .7rem 0 0; }
 #search { max-width: 23rem; }
 .notice { margin: 0 0 .75rem; color: #a2cefc; }
 .notice:empty { margin: 0; }
@@ -175,7 +199,13 @@ summary { cursor: pointer; font-weight: 700; }
 <p id="notice" class="notice" role="status"></p>
 <section id="stock"><h2>현재고</h2>
 <p id="stockSource" class="muted" hidden>MCR 기초재고 기준일 2026년 11월 30일</p>
-<label>품목 검색<input id="search" type="search" placeholder="품목 코드 또는 자재명"></label>
+<div class="stock-filters" role="group" aria-label="재고 상태 필터">
+<button type="button" data-stock-filter="all" aria-pressed="true">전체 품목<strong id="stockAll"></strong></button>
+<button type="button" data-stock-filter="available" aria-pressed="false">재고 있음<strong id="stockAvailable"></strong></button>
+<button type="button" data-stock-filter="depleted" aria-pressed="false">재고 0<strong id="stockDepleted"></strong></button>
+</div>
+<label>품목 검색<input id="search" type="search" placeholder="품목 코드, 자재명 또는 규격"></label>
+<p id="stockResults" class="muted" role="status"></p>
 <div class="scroll" tabindex="0" role="region" aria-label="현재고 표"><table role="table" aria-label="현재고">
 <thead><tr><th>품목 코드</th><th>자재명</th><th>규격</th><th>단위</th><th>보관 위치</th><th>현재고</th></tr></thead>
 <tbody id="stockRows"></tbody></table></div></section>
@@ -284,16 +314,30 @@ function appendRow(target, values) {
 function emptyRow(target, columns, message) {
   appendRow(target, [message]).cells[0].colSpan = columns;
 }
+const stockFilterButtons = document.querySelectorAll('[data-stock-filter]');
+let stockFilter = 'all';
 function renderStock() {
-  const query = $('search').value.trim().toLowerCase();
+  const terms = $('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows = $('stockRows');
   rows.replaceChildren();
+  let available = 0;
+  let depleted = 0;
   for (const item of state.items) {
     if (item.stock === null) continue;
-    if (![item.code, item.name].some(value => value.toLowerCase().includes(query))) continue;
+    const isDepleted = item.stock === 0;
+    if (isDepleted) depleted++;
+    else available++;
+    if (stockFilter === 'available' && isDepleted) continue;
+    if (stockFilter === 'depleted' && !isDepleted) continue;
+    const searchable = [item.code, item.name, item.spec].join(' ').toLowerCase();
+    if (!terms.every(term => searchable.includes(term))) continue;
     const row = appendRow(rows, [item.code, item.name, item.spec, item.unit, item.location, formatQty(item.stock)]);
-    row.cells[5].className = item.stock === 0 ? 'number zero' : 'number';
+    row.cells[5].className = isDepleted ? 'number zero' : 'number';
   }
+  $('stockAll').textContent = quantity.format(available + depleted);
+  $('stockAvailable').textContent = quantity.format(available);
+  $('stockDepleted').textContent = quantity.format(depleted);
+  $('stockResults').textContent = quantity.format(rows.rows.length) + '개 품목 표시';
   if (!rows.rows.length) emptyRow(rows, 6, '검색 결과가 없습니다.');
 }
 function openView(view) {
@@ -318,6 +362,13 @@ try {
   showNotice('브라우저 저장소를 열 수 없습니다. 저장 설정을 확인해 주세요.', true);
 }
 $('search').addEventListener('input', renderStock);
+stockFilterButtons.forEach(button => button.addEventListener('click', () => {
+  stockFilter = button.dataset.stockFilter;
+  for (const option of stockFilterButtons) {
+    option.setAttribute('aria-pressed', String(option === button));
+  }
+  renderStock();
+}));
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
   showNotice('');
   openView(button.dataset.view);
