@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자재 입출고 관리</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: "Malgun Gothic", system-ui, sans-serif;
+  color: #f5f6f8;
+  background: #08090b;
+  line-height: 1.55;
+  --surface: #111317;
+  --line: #2c3038;
+  --muted: #adb5c2;
+  --focus: #7bc2ff;
+  --accent: linear-gradient(90deg, #52b7ed 0 33.33%, #1c69d4 33.33% 66.66%, #e22718 66.66%);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(112deg, #101216 45%, #192338);
+  border-bottom: 1px solid var(--line);
+  padding: clamp(2.8rem, 7vw, 5.5rem) max(1.25rem, calc((100% - 1240px) / 2));
+}
+header::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8% 0 auto;
+  width: clamp(7rem, 34vw, 31rem);
+  z-index: -1;
+  background: linear-gradient(90deg, #52b7ed 0 33.33%, #1c69d4 33.33% 66.66%, #e22718 66.66%);
+  transform: skewX(-28deg);
+  opacity: .32;
+  mask-image: linear-gradient(100deg, transparent, #000 70%);
+}
+header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: max(1.25rem, calc((100% - 1240px) / 2));
+  width: 5.25rem;
+  height: 4px;
+  background: var(--accent);
+}
+h1, h2 { margin: 0; line-height: 1.15; letter-spacing: -.055em; }
+h1 { font-size: clamp(2rem, 5.2vw, 4.5rem); font-weight: 800; }
+h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
+header p { margin: .9rem 0 0; color: #c9d0db; font-size: .9rem; }
+main { max-width: 1280px; margin: auto; padding: 0 1.25rem 3rem; }
+nav, .actions { display: flex; flex-wrap: wrap; }
+nav { border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+.actions { gap: .6rem; margin-bottom: 1rem; }
+button, input, select { font: inherit; }
+button {
+  cursor: pointer;
+  border: 1px solid #4a515d;
+  border-radius: 0;
+  background: #1a1d23;
+  color: inherit;
+  padding: .65rem 1rem;
+  font-weight: 700;
+}
+button:hover { background: #2a303a; }
+nav button {
+  min-height: 3.55rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding-inline: clamp(.55rem, 2.5vw, 1.4rem);
+  background: transparent;
+  color: var(--muted);
+}
+nav button[aria-current] { border-bottom-color: #52b7ed; color: #fff; }
+button.primary { background: #f4f5f7; border-color: #f4f5f7; color: #111317; }
+button.primary:hover { background: #cde8ff; border-color: #cde8ff; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+section { background: var(--surface); border: 1px solid var(--line); padding: clamp(1rem, 3vw, 2rem); }
+.scroll { overflow: auto; margin-top: 1.25rem; border: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; }
+th, td { padding: .75rem .875rem; border-bottom: 1px solid var(--line); }
+th { background: #232832; white-space: nowrap; }
+td { overflow-wrap: anywhere; }
+tbody tr:nth-child(even) { background: #16191e; }
+tbody tr:hover { background: #202630; }
+tbody tr:last-child td { border-bottom: 0; }
+td.number, #stock th:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#stock td:first-child { color: #a2cefc; font-weight: 700; white-space: nowrap; }
+#stock td:nth-child(2) { width: 34%; }
+#stock td.number { font-weight: 700; }
+.zero, .muted { color: var(--muted); }
+.muted { font-size: .875rem; }
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+label { display: grid; gap: .35rem; font-weight: 700; font-size: .875rem; }
+input, select {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid #4a515d;
+  border-radius: 0;
+  background: #0b0c0f;
+  color: inherit;
+}
+input::placeholder { color: #929baa; }
+#stock > label { margin-top: 1.25rem; }
+#search { max-width: 23rem; }
+.notice { margin: 0 0 .75rem; color: #a2cefc; }
+.notice:empty { margin: 0; }
+.error { color: #ff9d94; }
+details, #correctionForm { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+summary { cursor: pointer; font-weight: 700; }
+#history table { min-width: 880px; }
+#stock table, #items table { min-width: 650px; }
+[hidden] { display: none !important; }
+@media (max-width: 480px) {
+  main { padding-inline: .75rem; }
+  header { padding-inline: 1rem; }
+  header::before { opacity: .18; }
+  nav button { flex: 1; white-space: nowrap; font-size: .825rem; }
+}
+</style>
+</head>
+<body>
+<header><h1>자재 입출고 관리</h1><p>데이터는 이 브라우저에 저장되며 기기나 사용자 간에 공유되지 않습니다.</p></header>
+<main>
+<nav aria-label="주 메뉴">
+<button type="button" data-view="stock" aria-current="page">현재고</button>
+<button type="button" data-view="movement">입출고 등록</button>
+<button type="button" data-view="history">거래 이력</button>
+<button type="button" data-view="items">품목 관리</button>
+</nav>
+<p id="notice" class="notice" role="status"></p>
+<section id="stock"><h2>현재고</h2>
+<p id="stockSource" class="muted" hidden>MCR 기초재고 기준일 2026년 11월 30일</p>
+<label>품목 검색<input id="search" type="search" placeholder="품목 코드 또는 자재명"></label>
+<div class="scroll" tabindex="0" role="region" aria-label="현재고 표"><table>
+<thead><tr><th>품목 코드</th><th>자재명</th><th>규격</th><th>단위</th><th>보관 위치</th><th>현재고</th></tr></thead>
+<tbody id="stockRows"></tbody></table></div></section>
+<section id="movement" hidden><h2>입출고 등록</h2>
+<form id="moveForm"><div class="fields">
+<label>거래 유형<select id="moveType" name="type"><option value="in">입고</option><option value="out">출고</option></select></label>
+<label>품목<select id="moveItem" name="code" required></select></label>
+<label>수량<input name="quantity" required inputmode="decimal"></label>
+<label>거래일<input name="date" type="date" required></label>
+<label>등록자<input name="operator" required maxlength="80"></label>
+<label class="receipt">공급처 (선택)<input name="supplier" maxlength="100"></label>
+<label class="receipt">발주번호 (선택)<input name="order" maxlength="80"></label>
+<label id="departmentField" hidden>사용 부서 또는 현장<input name="department" maxlength="100"></label>
+</div><p id="available" class="muted"></p><button class='primary' type='submit'>거래 저장</button></form>
+<details><summary>실사 조정</summary>
+<form id="adjustForm"><div class="fields">
+<label>품목<select id="adjustItem" name="code" required></select></label>
+<label>실사 수량<input name="quantity" required inputmode="decimal"></label>
+<label>거래일<input name="date" type="date" required></label>
+<label>등록자<input name="operator" required maxlength="80"></label>
+<label>조정 사유<input name="reason" required maxlength="200"></label>
+</div><button class="primary" type="submit">실사 조정 저장</button></form></details>
+</section>
+<section id="history" hidden><h2>거래 이력</h2>
+<div class="fields" id="filters">
+<label>시작 거래일<input id="fromDate" type="date"></label>
+<label>종료 거래일<input id="toDate" type="date"></label>
+<label>품목<select id="historyItem"></select></label>
+<label>거래 유형<select id="historyType">
+<option value="">전체 유형</option><option value="opening">기초재고</option><option value="in">입고</option>
+<option value="out">출고</option><option value="adjustment">실사 조정</option><option value="correction">정정</option>
+</select></label>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="거래 이력 표"><table><thead><tr>
+<th>번호</th><th>거래일</th><th>등록 시각</th><th>품목</th><th>유형</th><th>증감</th><th>등록자</th><th>상세</th><th>정정</th>
+</tr></thead><tbody id="historyRows"></tbody></table></div>
+<form id="correctionForm" hidden>
+<h3>입출고 정정</h3><p id="originalSummary"></p>
+<div class="fields">
+<label>실제 수량<input name="quantity" required inputmode="decimal"></label>
+<label>등록자<input name="operator" required maxlength="80"></label>
+<label>정정 사유<input name="reason" required maxlength="200"></label>
+</div>
+<div class="actions"><button class="primary" type="submit">정정 저장</button><button id="cancelCorrection" type="button">취소</button></div>
+</form></section>
+<section id="items" hidden><h2>품목 관리</h2>
+<form id="itemForm"><div class="fields">
+<label>품목 코드<input name="code" required maxlength="40"></label>
+<label>자재명<input name="name" required maxlength="100"></label>
+<label>규격<input name="spec" required maxlength="100"></label>
+<label>단위<input name="unit" required maxlength="20"></label>
+<label>보관 위치<input name="location" required maxlength="80"></label>
+<label>기초재고<input name="quantity" required inputmode="decimal" value="0"></label>
+</div><button class="primary" type="submit">품목 등록</button></form>
+<div class="scroll" tabindex="0" role="region" aria-label="등록 품목 표"><table><thead><tr>
+<th>품목 코드</th><th>자재명</th><th>규격</th><th>단위</th><th>보관 위치</th></tr></thead><tbody id="itemRows"></tbody></table></div></section>
+</main>
+<script src="inventory-data.local.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const inventorySnapshot = globalThis.inventorySnapshot;
+const storageKey = inventorySnapshot ? 'material-warehouse-mcr-20261130-v1' : 'material-warehouse-poc-v1';
+const quantity = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 });
+const formatQty = value => quantity.format(value / 1000);
+const formatStock = value => value === null ? '자료 없음' : formatQty(value);
+function today() {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(part => String(part).padStart(2, '0')).join('-');
+}
+function sampleData() {
+  const items = [
+    {code:'MAT-001', name:'육각 볼트', spec:'M8 × 30 mm', unit:'개', location:'A-01', stock:20000},
+    {code:'MAT-002', name:'알루미늄 판재', spec:'2 mm', unit:'kg', location:'B-02', stock:12500},
+    {code:'MAT-003', name:'절연 테이프', spec:'19 mm × 10 m', unit:'롤', location:'C-01', stock:0}
+  ];
+  const created = new Date().toISOString();
+  const transactions = items.map((item, index) => ({
+    id:index + 1, code:item.code, type:'opening', delta:item.stock,
+    date:today(), created, operator:'초기 등록', detail:'샘플 기초재고'
+  }));
+  return {items, transactions, nextId:transactions.length + 1};
+}
+function importedData(items) {
+  const created = new Date().toISOString();
+  const transactions = items.filter(item => item.stock !== null).map((item, index) => ({
+    id:index + 1, code:item.code, type:'opening', delta:item.stock,
+    date:'2026-11-30', created, operator:'엑셀 가져오기', detail:'202612.XLS · MCR(②)'
+  }));
+  return {items, transactions, nextId:transactions.length + 1};
+}
+function showNotice(message, error = false) {
+  $('notice').textContent = message;
+  $('notice').classList.toggle('error', error);
+}
+function appendRow(target, values) {
+  const row = target.insertRow();
+  for (const value of values) {
+    const cell = row.insertCell();
+    if (value instanceof Node) cell.append(value);
+    else cell.textContent = value;
+  }
+  return row;
+}
+function emptyRow(target, columns, message) {
+  appendRow(target, [message]).cells[0].colSpan = columns;
+}
+function renderStock() {
+  const query = $('search').value.trim().toLowerCase();
+  const rows = $('stockRows');
+  rows.replaceChildren();
+  for (const item of state.items) {
+    if (item.stock === null) continue;
+    if (![item.code, item.name].some(value => value.toLowerCase().includes(query))) continue;
+    const row = appendRow(rows, [item.code, item.name, item.spec, item.unit, item.location, formatQty(item.stock)]);
+    row.cells[5].className = item.stock === 0 ? 'number zero' : 'number';
+  }
+  if (!rows.rows.length) emptyRow(rows, 6, '검색 결과가 없습니다.');
+}
+function openView(view) {
+  for (const button of document.querySelectorAll('[data-view]')) {
+    const active = button.dataset.view === view;
+    $(button.dataset.view).hidden = !active;
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+}
+let state = inventorySnapshot ? importedData(inventorySnapshot) : sampleData();
+$('stockSource').hidden = !inventorySnapshot;
+function readState() {
+  const raw = localStorage.getItem(storageKey);
+  return raw === null ? null : JSON.parse(raw);
+}
+try {
+  const saved = readState();
+  if (saved) state = saved;
+  else localStorage.setItem(storageKey, JSON.stringify(state));
+} catch {
+  showNotice('브라우저 저장소를 열 수 없습니다. 저장 설정을 확인해 주세요.', true);
+}
+$('search').addEventListener('input', renderStock);
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  showNotice('');
+  openView(button.dataset.view);
+}));
+renderStock();
+function fillItems(select, placeholder) {
+  const previous = select.value;
+  const options = state.items.map(item => new Option(item.code + ' · ' + item.name, item.code));
+  select.replaceChildren(new Option(placeholder, ''), ...options);
+  select.value = options.some(option => option.value === previous) ? previous : '';
+}
+function renderItems() {
+  const rows = $('itemRows');
+  rows.replaceChildren();
+  for (const item of state.items) {
+    appendRow(rows, [item.code, item.name, item.spec, item.unit, item.location]);
+  }
+  fillItems($('moveItem'), '품목 선택');
+  updateAvailable();
+}
+function updateAvailable() {
+  const item = state.items.find(entry => entry.code === $('moveItem').value);
+  $('available').textContent = item ? '현재고 ' + formatStock(item.stock) + ' ' + item.unit : '';
+}
+function updateMovementFields() {
+  const isOut = $('moveType').value === 'out';
+  document.querySelectorAll('.receipt').forEach(label => {
+    label.hidden = isOut;
+    label.querySelector('input').disabled = isOut;
+  });
+  $('departmentField').hidden = !isOut;
+  const department = $('moveForm').elements.department;
+  department.required = isOut;
+  department.disabled = !isOut;
+}
+function requiredText(value, label) {
+  if (!value) throw new Error(label + ' 항목을 입력해 주세요.');
+  return value;
+}
+function parseQty(value, allowZero = false) {
+  if (!/^\d+(?:\.\d{1,3})?$/.test(value)) {
+    throw new Error('수량은 소수 셋째 자리까지 숫자로 입력해 주세요.');
+  }
+  const [whole, fractional = ''] = value.split('.');
+  const units = Number(whole) * 1000 + Number(fractional.padEnd(3, '0'));
+  if (!Number.isSafeInteger(units) || units > 999999999999999) throw new Error('수량이 너무 큽니다.');
+  if (!allowZero && units === 0) throw new Error('수량은 0보다 커야 합니다.');
+  return units;
+}
+function findItem(data, code) {
+  const item = data.items.find(entry => entry.code === code);
+  if (!item) throw new Error('품목을 선택해 주세요.');
+  return item;
+}
+function record(data, item, transaction) {
+  if (item.stock === null && transaction.type !== 'adjustment') {
+    throw new Error('기초재고 자료가 없습니다. 실사 수량을 먼저 등록해 주세요.');
+  }
+  const stock = (item.stock ?? 0) + transaction.delta;
+  if (stock < 0) throw new Error('가용 수량은 ' + formatQty(item.stock) + ' ' + item.unit + '입니다.');
+  if (stock > 999999999999999) throw new Error('현재고가 저장 가능한 수량을 초과합니다.');
+  item.stock = stock;
+  data.transactions.push({
+    ...transaction, code:item.code, id:data.nextId++, created:new Date().toISOString()
+  });
+}
+function refresh() {
+  fillItems(historyItem, '전체 품목');
+  fillItems(adjustItem, '품목 선택');
+  renderHistory();
+  renderStock();
+  renderItems();
+}
+let saving = false;
+function onSave(id, apply, success, afterSave) {
+  const form = $(id);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saving || !form.reportValidity()) return;
+    saving = true;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      const fields = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, value.trim()]));
+      const transactionId = originalId;
+      const commit = () => {
+        const latest = readState();
+        if (!latest) throw new Error('저장된 데이터를 열 수 없습니다. 페이지를 새로고침해 주세요.');
+        state = latest;
+        const draft = JSON.parse(JSON.stringify(latest));
+        apply(draft, fields, transactionId);
+        localStorage.setItem(storageKey, JSON.stringify(draft));
+        state = draft;
+      };
+      if (navigator.locks) await navigator.locks.request(storageKey, commit);
+      else commit();
+      form.reset();
+      afterSave?.();
+      showNotice(success);
+    } catch (error) {
+      const message = error instanceof DOMException || error instanceof SyntaxError
+        ? '저장에 실패했습니다. 브라우저 저장 설정을 확인해 주세요.'
+        : error.message;
+      showNotice(message, true);
+    } finally {
+      refresh();
+      saving = false;
+      submit.disabled = false;
+    }
+  });
+}
+onSave('itemForm', (data, fields) => {
+  const code = requiredText(fields.code, '품목 코드').toUpperCase();
+  if (data.items.some(item => item.code === code)) throw new Error('이미 등록된 품목 코드입니다.');
+  const item = {
+    code, name:requiredText(fields.name, '자재명'), spec:requiredText(fields.spec, '규격'),
+    unit:requiredText(fields.unit, '단위'), location:requiredText(fields.location, '보관 위치'), stock:0
+  };
+  data.items.push(item);
+  record(data, item, {
+    type:'opening', delta:parseQty(fields.quantity, true), date:today(), operator:'품목 등록', detail:'기초재고'
+  });
+}, '품목과 기초재고를 등록했습니다.');
+function resetMovement() {
+  $('moveForm').elements.date.value = today();
+  updateMovementFields();
+}
+onSave('moveForm', (data, fields) => {
+  const item = findItem(data, fields.code);
+  const amount = parseQty(fields.quantity);
+  const operator = requiredText(fields.operator, '등록자');
+  const date = requiredText(fields.date, '거래일');
+  const isOut = fields.type === 'out';
+  const details = isOut
+    ? ['사용 부서 또는 현장 ' + requiredText(fields.department, '사용 부서 또는 현장')]
+    : [fields.supplier && '공급처 ' + fields.supplier, fields.order && '발주번호 ' + fields.order];
+  record(data, item, {
+    type:fields.type, delta:isOut ? -amount : amount, date, operator, detail:details.filter(Boolean).join(' · ')
+  });
+}, '거래를 저장했습니다.', resetMovement);
+$('moveItem').addEventListener('change', updateAvailable);
+$('moveType').addEventListener('change', updateMovementFields);
+window.addEventListener('storage', event => {
+  if (event.key !== storageKey || !event.newValue) return;
+  try {
+    state = readState() || state;
+    refresh();
+  } catch {
+    showNotice('다른 탭에서 저장한 데이터를 읽을 수 없습니다.', true);
+  }
+});
+const typeLabel = {opening:'기초재고', in:'입고', out:'출고', adjustment:'실사 조정', correction:'정정'};
+const timestamp = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'medium'});
+const signedQty = value => (value > 0 ? '+' : '') + formatQty(value);
+let originalId = null;
+function renderHistory() {
+  const rows = $('historyRows');
+  rows.replaceChildren();
+  const from = $('fromDate').value;
+  const to = $('toDate').value;
+  const code = $('historyItem').value;
+  const type = $('historyType').value;
+  if (from && to && from > to) {
+    emptyRow(rows, 9, '종료 거래일은 시작 거래일 이후여야 합니다.');
+    return;
+  }
+  const corrected = new Set(state.transactions.map(entry => entry.originalId));
+  const names = new Map(state.items.map(item => [item.code, item.name]));
+  for (const entry of [...state.transactions].reverse()) {
+    if ((from && entry.date < from) || (to && entry.date > to)) continue;
+    if ((code && entry.code !== code) || (type && entry.type !== type)) continue;
+    let action = '—';
+    if (entry.type === 'in' || entry.type === 'out') {
+      action = corrected.has(entry.id) ? '정정됨' : correctionButton(entry);
+    }
+    const row = appendRow(rows, [
+      entry.id, entry.date, timestamp.format(new Date(entry.created)),
+      entry.code + ' · ' + names.get(entry.code), typeLabel[entry.type],
+      signedQty(entry.delta), entry.operator, entry.detail || '—', action
+    ]);
+    row.cells[5].className = 'number';
+  }
+  if (!rows.rows.length) emptyRow(rows, 9, '조건에 맞는 거래가 없습니다.');
+}
+function correctionButton(entry) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = '정정';
+  button.setAttribute('aria-label', entry.id + '번 거래 정정');
+  button.addEventListener('click', () => {
+    const form = $('correctionForm');
+    form.reset();
+    originalId = entry.id;
+    $('originalSummary').textContent = entry.id + '번 · ' + entry.code + ' · ' + typeLabel[entry.type]
+      + ' · 기록 수량 ' + formatQty(Math.abs(entry.delta));
+    form.hidden = false;
+    form.elements.quantity.focus();
+  });
+  return button;
+}
+function closeCorrection() {
+  originalId = null;
+  $('correctionForm').hidden = true;
+}
+$('cancelCorrection').addEventListener('click', closeCorrection);
+$('filters').addEventListener('change', renderHistory);
+$('adjustForm').elements.date.value = today();
+onSave('adjustForm', (data, fields) => {
+  const item = findItem(data, fields.code);
+  const counted = parseQty(fields.quantity, true);
+  const reason = requiredText(fields.reason, '조정 사유');
+  const operator = requiredText(fields.operator, '등록자');
+  if (counted === item.stock) throw new Error('실사 수량과 장부 수량이 같아 조정할 차이가 없습니다.');
+  record(data, item, {
+    type:'adjustment', delta:counted - (item.stock ?? 0), date:requiredText(fields.date, '거래일'), operator,
+    detail:'장부 ' + formatStock(item.stock) + ' → 실사 ' + formatQty(counted) + ' · 사유 ' + reason
+  });
+}, '실사 차이를 조정 거래로 저장했습니다.', () => $('adjustForm').elements.date.value = today());
+onSave('correctionForm', (data, fields, transactionId) => {
+  const original = data.transactions.find(entry => entry.id === transactionId);
+  if (!original || !['in', 'out'].includes(original.type)) throw new Error('정정할 입출고 거래를 선택해 주세요.');
+  if (data.transactions.some(entry => entry.originalId === original.id)) throw new Error('이미 정정한 거래입니다.');
+  const actual = parseQty(fields.quantity, true);
+  const delta = (original.type === 'out' ? -actual : actual) - original.delta;
+  const operator = requiredText(fields.operator, '등록자');
+  const reason = requiredText(fields.reason, '정정 사유');
+  if (delta === 0) throw new Error('실제 수량과 원거래 수량이 같습니다.');
+  record(data, findItem(data, original.code), {
+    type:'correction', delta, date:today(), operator, originalId:original.id,
+    detail:'원거래 ' + original.id + '번 · 수량 ' + formatQty(Math.abs(original.delta))
+      + ' → ' + formatQty(actual) + ' · 사유 ' + reason
+  });
+}, '정정 차이를 거래 이력에 저장했습니다.', closeCorrection);
+resetMovement();
+refresh();
+</script>
+</body>
+</html>
+
+
